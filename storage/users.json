@@ -1,0 +1,14 @@
+[
+    {
+        "id": 1,
+        "email": "omens@gmail.com",
+        "password": "$2y$12$MgMht0u6cfl3wh.6fQnfKODssRCPKsxL5SoqjRsHxikBXMrXedFuC",
+        "name": "Omens"
+    },
+    {
+        "id": 2,
+        "email": "eze@example.com",
+        "password": "$2y$12$2wV0qrA.IdlQkipzA77mueR0A0w5/DM1ptVpO5qeEqrvTmSTFd9Lu",
+        "name": "Eze"
+    }
+]

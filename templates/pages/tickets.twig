@@ -1,0 +1,202 @@
+{% extends "base.twig" %}
+
+{% block title %}Tickets - TicketApp{% endblock %}
+
+{% block content %}
+<div class="tickets-page">
+    <div class="tickets-container">
+        <div class="tickets-header">
+            <h1>Tickets</h1>
+            <button class="btn primary" onclick="showTicketForm()">
+                <svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+                </svg>
+                Create New Ticket
+            </button>
+        </div>
+
+        {% if error %}
+            <div class="error-banner" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <div class="ticket-list" id="ticketList">
+            {% for ticket in tickets %}
+                <article class="card ticket-card" id="ticket-{{ ticket.id }}">
+                    <div class="ticket-side status-{{ ticket.status }}"></div>
+                    <div class="ticket-main">
+                        <header class="ticket-header">
+                            <div class="ticket-title-section">
+                                <h3 class="ticket-title"><a href="/tickets/{{ ticket.id }}">{{ ticket.title }}</a></h3>
+                                <div class="ticket-badges">
+                                    <span class="ticket-status status-{{ ticket.status }}">{{ ticket.status|title }}</span>
+                                    {% if ticket.priority %}
+                                        <span class="ticket-priority">{{ ticket.priority|title }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="ticket-actions">
+                                <select onchange="updateTicketStatus({{ ticket.id }}, this.value)">
+                                    <option value="open" {% if ticket.status == 'open' %}selected{% endif %}>Open</option>
+                                    <option value="in-progress" {% if ticket.status == 'in-progress' %}selected{% endif %}>In Progress</option>
+                                    <option value="closed" {% if ticket.status == 'closed' %}selected{% endif %}>Closed</option>
+                                </select>
+                                <button onclick="deleteTicket({{ ticket.id }})" class="btn btn-danger">Delete</button>
+                            </div>
+                        </header>
+                        <div class="ticket-content">
+                            {% if ticket.description %}
+                                <p>{{ ticket.description }}</p>
+                            {% else %}
+                                <p class="text-secondary"><em>No description provided</em></p>
+                            {% endif %}
+                        </div>
+                        <footer class="ticket-footer">
+                            <div class="ticket-meta">
+                                <span class="meta-item">#{{ ticket.id }}</span>
+                                <span class="meta-item">{{ ticket.created_at }}</span>
+                            </div>
+                        </footer>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- New Ticket Modal -->
+    <div id="ticketModal" class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal" role="document">
+            <div class="modal-header">
+                <h2 class="modal-title">Create New Ticket</h2>
+                <button type="button" class="modal-close" onclick="hideTicketForm()" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form method="POST" action="/tickets" class="ticket-form" id="newTicketForm">
+                    <div class="form-group">
+                        <label for="title">Title</label>
+                        <input type="text" id="title" name="title" class="form-control" required placeholder="Brief description" maxlength="100">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="description">Description</label>
+                        <textarea id="description" name="description" class="form-control" required rows="4" placeholder="Detailed explanation"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="priority">Priority Level</label>
+                        <select id="priority" name="priority" class="form-control">
+                            <option value="low">Low Priority</option>
+                            <option value="medium" selected>Medium Priority</option>
+                            <option value="high">High Priority</option>
+                        </select>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn" onclick="hideTicketForm()">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="submitTicket">Create Ticket</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('ticketModal');
+    const form = document.getElementById('newTicketForm');
+    const submitBtn = document.getElementById('submitTicket');
+    const ticketList = document.getElementById('ticketList');
+
+    window.showTicketForm = () => { modal.classList.add('active'); document.body.style.overflow = 'hidden'; }
+    window.hideTicketForm = () => { modal.classList.remove('active'); document.body.style.overflow = ''; form.reset(); }
+
+    modal.addEventListener('click', e => { if(e.target === modal) hideTicketForm(); });
+    document.addEventListener('keydown', e => { if(e.key === 'Escape' && modal.classList.contains('active')) hideTicketForm(); });
+
+    // Create ticket via AJAX
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const data = new FormData(form);
+        submitBtn.disabled = true;
+
+        fetch('/tickets', { method: 'POST', body: data })
+            .then(res => res.json())
+            .then(res => {
+                if(res.error) throw new Error(res.error);
+                const t = res.ticket;
+
+                // Add ticket to DOM
+                const html = `<article class="card ticket-card" id="ticket-${t.id}">
+                    <div class="ticket-side status-${t.status}"></div>
+                    <div class="ticket-main">
+                        <header class="ticket-header">
+                            <div class="ticket-title-section">
+                                <h3 class="ticket-title"><a href="/tickets/${t.id}">${t.title}</a></h3>
+                                <div class="ticket-badges">
+                                    <span class="ticket-status status-${t.status}">${t.status.charAt(0).toUpperCase() + t.status.slice(1)}</span>
+                                    <span class="ticket-priority">${t.priority.charAt(0).toUpperCase() + t.priority.slice(1)}</span>
+                                </div>
+                            </div>
+                            <div class="ticket-actions">
+                                <select onchange="updateTicketStatus(${t.id}, this.value)">
+                                    <option value="open" ${t.status==='open'?'selected':''}>Open</option>
+                                    <option value="in-progress" ${t.status==='in-progress'?'selected':''}>In Progress</option>
+                                    <option value="closed" ${t.status==='closed'?'selected':''}>Closed</option>
+                                </select>
+                                <button onclick="deleteTicket(${t.id})" class="btn btn-danger">Delete</button>
+                            </div>
+                        </header>
+                        <div class="ticket-content"><p>${t.description}</p></div>
+                        <footer class="ticket-footer">
+                            <div class="ticket-meta"><span class="meta-item">#${t.id}</span><span class="meta-item">${t.created_at}</span></div>
+                        </footer>
+                    </div>
+                </article>`;
+                ticketList.insertAdjacentHTML('afterbegin', html);
+                hideTicketForm();
+                Toastify({ text: "Ticket created!", backgroundColor: "green" }).showToast();
+
+                // Optional: Update dashboard stats via AJAX
+                fetch('/dashboard/stats')
+                    .then(res => res.json())
+                    .then(stats => {
+                        document.querySelector('#dashboardTotal').textContent = stats.total_tickets;
+                        document.querySelector('#dashboardOpen').textContent = stats.open_tickets;
+                        document.querySelector('#dashboardInProgress').textContent = stats.in_progress_tickets;
+                        document.querySelector('#dashboardClosed').textContent = stats.closed_tickets;
+                        document.querySelector('#dashboardHigh').textContent = stats.high_priority_tickets;
+                    });
+            })
+            .catch(err => Toastify({ text: err.message, backgroundColor: "red" }).showToast())
+            .finally(() => submitBtn.disabled = false);
+    });
+
+    // Update ticket status
+    window.updateTicketStatus = (id, status) => {
+        fetch(`/tickets/${id}`, { method: 'POST', body: new URLSearchParams({status}) })
+            .then(res => res.json())
+            .then(res => {
+                if(res.error) throw new Error(res.error);
+                const card = document.getElementById(`ticket-${id}`);
+                card.querySelector('.ticket-side').className = `ticket-side status-${status}`;
+                card.querySelector('.ticket-status').textContent = status.charAt(0).toUpperCase() + status.slice(1);
+                Toastify({ text: "Ticket updated!", backgroundColor: "green" }).showToast();
+            })
+            .catch(err => Toastify({ text: err.message, backgroundColor: "red" }).showToast());
+    };
+
+    // Delete ticket
+    window.deleteTicket = (id) => {
+        if(!confirm("Are you sure you want to delete this ticket?")) return;
+        fetch(`/tickets/${id}/delete`, { method: 'POST' })
+            .then(res => res.json())
+            .then(res => {
+                if(res.error) throw new Error(res.error);
+                document.getElementById(`ticket-${id}`).remove();
+                Toastify({ text: "Ticket deleted!", backgroundColor: "green" }).showToast();
+            })
+            .catch(err => Toastify({ text: err.message, backgroundColor: "red" }).showToast());
+    };
+});
+</script>
+{% endblock %}
